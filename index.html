@@ -142,8 +142,10 @@ const INCLAUDE=!!(window.claude&&window.claude.use);
 const NOPERM=INCLAUDE?'沒有權限寫入：請房主把你加成「編輯者」':'送不出去：請確認網路後再試一次';
 const TEAM={5:[2,3,2,3,3],6:[2,3,4,3,4],7:[2,3,3,4,4],8:[3,4,4,5,5],9:[3,4,4,5,5],10:[3,4,4,5,5]};
 const BADN={5:2,6:2,7:3,8:3,9:3,10:4};
-const RN={seer:'先知',good:'好人',asn:'刺客',bad:'壞人'};
-const isBad=r=>r==='bad'||r==='asn';
+const RN={seer:'先知',good:'好人',guard:'守護者',asn:'刺客',bad:'壞人',fake:'假先知',hid:'隱藏者',lone:'獨行者'};
+const isBad=r=>r==='bad'||r==='asn'||r==='fake'||r==='hid'||r==='lone';
+const OPTS=[['guard','守護者','好人方','看得到先知和假先知，但分不出誰是誰'],['fake','假先知','壞人方','在守護者眼裡看起來像先知'],['hid','隱藏者','壞人方','先知看不到他是壞人'],['lone','獨行者','壞人方','不認識其他壞人，其他壞人也不認識他']];
+const badSp=o=>['fake','hid','lone'].filter(k=>o&&o[k]).length;
 const SIDE=r=>isBad(r)?'壞人方':'好人方';
 const MINP=5,MAXP=10,BN=['阿明','小華','阿凱','佳佳','小芸','阿哲','小安','阿寶','小魚','阿光'];
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -155,10 +157,14 @@ const ART={
  seer:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><path d="M14 72q36-40 72 0q-36 40-72 0z" fill="#fff"/><circle cx="50" cy="72" r="15" fill="#1d2350"/><circle cx="50" cy="72" r="6" fill="#ffd25e"/><path d="M50 24v12M28 32l7 9M72 32l-7 9" stroke="#ffd25e" stroke-width="4" stroke-linecap="round"/>`,
  bad:`<rect width="100" height="140" rx="10" fill="#b4531a"/><path d="M16 60q34-14 68 0q-2 26-20 30q-10 2-14-8q-4 10-14 8q-18-4-20-30z" fill="#1a1022"/><path d="M28 66q8-5 14 2M58 68q6-7 14-2" stroke="#ff8a3d" stroke-width="5" fill="none" stroke-linecap="round"/>`,
  asn:`<rect width="100" height="140" rx="10" fill="#1a1022"/><circle cx="50" cy="70" r="28" fill="none" stroke="#ff8a3d" stroke-width="5"/><circle cx="50" cy="70" r="12" fill="none" stroke="#ff8a3d" stroke-width="4"/><path d="M50 32v18M50 90v18M12 70h18M70 70h18" stroke="#ff8a3d" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="70" r="3.5" fill="#ffd25e"/>`,
+ guard:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><path d="M50 28l30 11v25q0 32-30 48q-30-16-30-48v-25z" fill="none" stroke="#fff" stroke-width="6"/><path d="M50 50l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#ffd25e"/>`,
+ fake:`<rect width="100" height="140" rx="10" fill="#b4531a"/><path d="M14 72q36-40 72 0q-36 40-72 0z" fill="#fff"/><circle cx="50" cy="72" r="15" fill="#1a1022"/><circle cx="50" cy="72" r="6" fill="#ff8a3d"/><path d="M30 104q20 10 40 0" stroke="#1a1022" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M50 24v12M28 32l7 9M72 32l-7 9" stroke="#1a1022" stroke-width="4" stroke-linecap="round"/>`,
+ hid:`<rect width="100" height="140" rx="10" fill="#1a1022"/><path d="M18 56q32-12 64 0q0 24-14 30q-10 4-18-6q-8 10-18 6q-14-6-14-30z" fill="#ff8a3d"/><ellipse cx="36" cy="64" rx="8" ry="5" fill="#1a1022"/><ellipse cx="64" cy="64" rx="8" ry="5" fill="#1a1022"/><path d="M20 106h60" stroke="#ff8a3d" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round"/>`,
+ lone:`<rect width="100" height="140" rx="10" fill="#b4531a"/><path d="M66 40a26 26 0 1 0 0 52a32 32 0 1 1 0-52z" fill="#1a1022"/><circle cx="66" cy="96" r="6" fill="#1a1022"/><path d="M60 112h12" stroke="#1a1022" stroke-width="5" stroke-linecap="round"/>`,
  ok:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><circle cx="50" cy="70" r="30" fill="#fff"/><path d="M35 70l11 11 20-23" stroke="#2f6fd6" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
  fail:`<rect width="100" height="140" rx="10" fill="#b4531a"/><circle cx="50" cy="70" r="30" fill="#1a1022"/><path d="M38 58l24 24M62 58l-24 24" stroke="#ff8a3d" stroke-width="8" stroke-linecap="round"/>`
 };
-const CNM={back:'',good:'好人',seer:'先知',bad:'壞人',asn:'刺客',ok:'成功',fail:'失敗'};
+const CNM={back:'',good:'好人',seer:'先知',bad:'壞人',asn:'刺客',guard:'守護者',fake:'假先知',hid:'隱藏者',lone:'獨行者',ok:'成功',fail:'失敗'};
 const svg=t=>`<svg viewBox="0 0 100 140" aria-hidden="true">${ART[t]}</svg>`;
 const card=(t,cls='',label)=>`<span class="card ${cls}" role="img" aria-label="${label??CNM[t]??'牌背'}">${svg(t)}<b>${label??CNM[t]}</b></span>`;
 const ICO={ok:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21l8 8 15-17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',no:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 11l18 18M29 11l-18 18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>',
@@ -179,12 +185,13 @@ const score=()=>[S.quests.filter(q=>q&&q.ok).length,S.quests.filter(q=>q&&!q.ok)
 let tt=null;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3200)}
 
 /* ---- rules ---- */
-function newGame(players){const n=players.length,b=BADN[n];
- const roles=shuf(['seer',...Array(n-b-1).fill('good'),'asn',...Array(b-1).fill('bad')]);
+function newGame(players){const n=players.length,b=BADN[n],o=S.opt||{};
+ const gs=['seer',...(o.guard?['guard']:[])],bs=['asn',...['fake','hid','lone'].filter(k=>o[k])].slice(0,b);
+ const roles=shuf([...gs,...Array(n-b-gs.length).fill('good'),...bs,...Array(b-bs.length).fill('bad')]);
  const k=players.findIndex(p=>S.next&&p.id===S.next),leader=k>=0?k:Math.floor(Math.random()*n);
- return{v:1,phase:'team',host:S.host,players:players.map(p=>({id:p.id,name:p.name,bot:p.bot?1:0})),roles,gid:Date.now(),r:0,att:0,leader,team:[],quests:[null,null,null,null,null],lastVote:null,lastQuest:null,pick:null,win:null,why:null,log:[]}}
+ return{v:1,phase:'team',host:S.host,opt:o,players:players.map(p=>({id:p.id,name:p.name,bot:p.bot?1:0})),roles,gid:Date.now(),r:0,att:0,leader,team:[],quests:[null,null,null,null,null],lastVote:null,lastQuest:null,pick:null,win:null,why:null,log:[]}}
 function startGame(){const cont=S.next&&S.players.some(p=>p.id===S.next);S=newGame(S.players);const n=N();
- log(`遊戲開始！${n} 人：好人方 ${n-BADN[n]}、壞人方 ${BADN[n]}。${nm(S.leader)} ${cont?'延續上一局':''}當第一任隊長`);commit()}
+ const sp=OPTS.filter(x=>S.opt[x[0]]).map(x=>x[1]);log(`遊戲開始！${n} 人：好人方 ${n-BADN[n]}、壞人方 ${BADN[n]}。特殊角色：先知、刺客${sp.length?'、'+sp.join('、'):''}。${nm(S.leader)} ${cont?'延續上一局':''}當第一任隊長`);commit()}
 function end(w,why){S.phase='over';S.win=w;S.why=why;log(why)}
 function nextLeader(){S.leader=(S.leader+1)%N();S.team=[];S.phase='team'}
 function doPropose(team){if(S.phase!=='team'||team.length!==need())return;S.team=team.slice().sort((a,b)=>a-b);S.phase='vote';
@@ -223,7 +230,7 @@ function botTick(){if(!S||S.host!==me||S.phase==='over')return;const n=N();ui.bt
  if(S.phase==='vote'){const k=vkey(),badIn=S.team.some(j=>isBad(S.roles[j]));
   S.players.forEach((p,j)=>{if(!p.bot||actOf(j,k))return;later('v'+base+'-'+j,900+j*350,()=>{if(S.phase!=='vote'||vkey()!==k)return;
    const bad=isBad(S.roles[j]),inT=S.team.includes(j);let yes=bad?(badIn||Math.random()<.3):(S.att>=3||inT?Math.random()<.85:Math.random()<.5);
-   if(S.roles[j]==='seer')yes=!badIn||S.att>=4;sendAct(p.id,k,yes)})})}
+   if(S.roles[j]==='seer')yes=!S.team.some(x=>isBad(S.roles[x])&&S.roles[x]!=='hid')||S.att>=4;sendAct(p.id,k,yes)})})}
  if(S.phase==='quest'){const k=qkey();S.team.forEach(j=>{const p=S.players[j];if(!p.bot||actOf(j,k))return;later('q'+S.gid+'-'+S.r+'-'+j,1200+j*300,()=>{if(S.phase!=='quest'||qkey()!==k)return;
    sendAct(p.id,k,isBad(S.roles[j])?Math.random()<.25:true)})})}
  if(S.phase==='assassin'){const a=S.roles.indexOf('asn');if(a>=0&&S.players[a].bot)later('a'+S.gid,2500,()=>{if(S.phase!=='assassin')return;
@@ -270,8 +277,12 @@ function render(){
   return clickable?`<button class="seat ${j===S.leader?'lead':''} ${sel?'sel':''} ${j===i?'me':''}" data-seat="${j}" aria-pressed="${sel}">${inner}</button>`:`<div class="seat ${j===S.leader&&!over?'lead':''} ${j===i?'me':''}">${inner}</div>`}).join('');
  let side='';
  if(mine){const r=myRole,bads=S.players.map((_,j)=>j).filter(j=>isBad(S.roles[j]));
-  const know=r==='seer'?`你看得到所有壞人：<b style="color:var(--b)">${bads.map(j=>esc(nm(j))).join('、')}</b>。別講太明白，不然刺客會找到你。`
-   :isBad(r)?`你的壞人同伴：<b style="color:var(--b)">${bads.filter(j=>j!==i).map(j=>esc(nm(j))).join('、')||'沒有'}</b>。${r==='asn'?'好人方完成三個任務時，你要猜出誰是先知。':''}`
+  const who=a=>`<b style="color:var(--b)">${a.map(j=>esc(nm(j))).join('、')||'沒有'}</b>`,hasHid=S.roles.includes('hid');
+  const pair=shuf(S.players.map((_,j)=>j).filter(j=>S.roles[j]==='seer'||S.roles[j]==='fake')).sort((x,y)=>(nm(x)>nm(y))-(nm(x)<nm(y)));
+  const know=r==='seer'?`你看得到的壞人：${who(bads.filter(j=>S.roles[j]!=='hid'))}。${hasHid?'但這局有隱藏者，他是壞人你卻看不到。':''}別講太明白，不然刺客會找到你。`
+   :r==='guard'?(pair.length>1?`先知是這兩個人其中一個：<b style="color:var(--g)">${pair.map(j=>esc(nm(j))).join('、')}</b>。另一個是假先知（壞人方），要分辨出來並保護真的先知。`:`先知是：<b style="color:var(--g)">${esc(nm(pair[0]))}</b>。保護他，別讓刺客發現。`)
+   :r==='lone'?'你是壞人方，但你不認識其他壞人，他們也不知道你是誰。自己想辦法讓任務失敗吧。'
+   :isBad(r)?`你的壞人同伴：${who(bads.filter(j=>j!==i&&S.roles[j]!=='lone'))}。${S.roles.includes('lone')?'這局還有一個獨行者，他也是壞人，但你們互相不認識。':''}${r==='asn'?'好人方完成三個任務時，你要猜出誰是先知。':r==='fake'?'在守護者眼裡你看起來像先知，好好假扮。':r==='hid'?'先知看不到你是壞人。':''}`
    :'你不知道誰是壞人，靠投票和任務結果推理吧。';
   side+=`<div class="box"><button class="role" data-a="peek" aria-label="${ui.peek?'蓋起來':'看身分'}">${card(ui.peek?r:'back')}<span>${ui.peek?`<strong style="color:${isBad(r)?'var(--b)':'var(--g)'}">你是${RN[r]}</strong><span class="note">${SIDE(r)}・點一下蓋起來</span>`:'<strong>你的身分</strong><span class="note">點一下偷看，別讓旁邊的人看到。</span>'}</span></button>${ui.peek?`<div class="know">${know}</div>`:''}</div>`}
  else side+=`<div class="box"><h3>觀戰中</h3><p class="note" style="margin:0">你看得到投票和任務結果，看不到身分。</p></div>`;
@@ -279,6 +290,7 @@ function render(){
   <div>好人方要讓 3 個任務<b style="color:var(--g)">成功</b>；壞人方要讓 3 個任務<b style="color:var(--b)">失敗</b>。</div>
   <div>1. 隊長挑人 → 2. 全員投票，過半同意才出發，否決就換下一位隊長（同一輪連續否決 5 次壞人方贏）→ 3. 出任務的人偷偷出牌，好人只能出成功，有失敗就算任務失敗。</div>
   <div><b style="color:var(--g)">先知</b>看得到所有壞人；<b style="color:var(--b)">壞人</b>彼此認識。好人方完成 3 個任務後，<b style="color:var(--b)">刺客</b>猜中先知就反敗為勝。</div>
+  ${OPTS.filter(x=>(S.opt||{})[x[0]]).map(x=>`<div><b style="color:var(--${x[2]==='好人方'?'g':'b'})">${x[1]}</b>（${x[2]}）：${x[3]}。</div>`).join('')}
   <table><tr><th>人數</th><th>好人</th><th>壞人</th><th>每個任務人數</th></tr>${[5,6,7,8,9,10].map(k=>`<tr ${k===n?'style="color:var(--gold);font-weight:700"':''}><td>${k}</td><td>${k-BADN[k]}</td><td>${BADN[k]}</td><td>${TEAM[k].join('-')}</td></tr>`).join('')}</table>
   <div class="note">7 人以上，第 4 個任務要 2 張失敗才算失敗。</div></div>
   <div class="box"><h3>紀錄</h3><ul class="log">${S.log.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
@@ -329,13 +341,17 @@ function connect(c){ui={code:c};ref=db.doc('games/'+c);try{localStorage.setItem(
  clearInterval(pollT);pollT=setInterval(()=>{if(ref&&document.visibilityState==='visible')refetch(false)},2000);
  unsub=ref.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(pendingTimer);if(!s.exists){leave();return lobby('房間不見了')}applyRemote(s.data(),false)},()=>{clearTimeout(pendingTimer);toast('連線中斷，請重新整理')});
  aunsub=db.collection('games/'+c+'/acts').onSnapshot(applyActs,()=>{})}
-function waitRoom(){const host=S.host===me,n=S.players.length;
+function waitRoom(){const host=S.host===me,n=S.players.length,o=S.opt||{},tooMany=badSp(o)>(BADN[n]||2)-1;
  $('#app').innerHTML=`<div class="box" style="max-width:560px;margin:20px auto;display:grid;gap:12px;padding:24px">
   <h2>等待玩家加入</h2><p style="margin:0">把房號告訴朋友，打開這個遊戲輸入房號就能加入。</p><div class="big">${esc(ui.code)}</div>
   <div class="pls">${S.players.map(p=>`<div class="pl"><b>${esc(p.name)}</b>${p.id===me?'<span class="tag">你</span>':''}${p.bot?'<span class="tag">電腦</span>':''}${p.id===S.host?'<span class="tag lead">房主</span>':''}${p.bot&&host?`<button class="btn" data-a="rmbot" data-id="${esc(p.id)}">移除</button>`:''}</div>`).join('')}</div>
   ${host&&n<MAXP?'<button class="btn" data-a="addbot">＋ 加入電腦玩家</button>':''}
   ${!S.players.some(p=>p.id===me)?'<p class="note"><b>你是觀戰者</b>，遊戲開始後會看到畫面。</p>':''}
-  ${host?`<button class="btn pri" data-a="start" ${n>=MINP?'':'disabled'}>${n>=MINP?`開始遊戲（${n} 人：好人 ${n-BADN[n]}、壞人 ${BADN[n]}）`:`還差 ${MINP-n} 人才能開始`}</button>`:'<p class="note">等房主按開始…</p>'}
+  <div style="display:grid;gap:6px"><h3 style="margin:0">特殊角色</h3><p class="note" style="margin:0">先知和刺客一定有。${host?'點一下加入或拿掉：':'房主可以加：'}</p>
+   <div class="row">${OPTS.map(([k,name,side,desc])=>{const on=!!o[k];return host?`<button class="btn ${on?(side==='好人方'?'gd':'bd'):''}" data-a="opt" data-k="${k}" aria-pressed="${on}" title="${desc}">${on?'✓ ':'＋ '}${name}</button>`:(on?`<span class="tag ${side==='好人方'?'g':'b'}">${name}</span>`:'')}).join('')}</div>
+   <ul class="note" style="margin:0;padding-left:1.2em">${OPTS.map(([k,name,side,desc])=>`<li><b>${name}</b>（${side}）：${desc}${k==='fake'?'；要搭配守護者才有用':''}</li>`).join('')}</ul>
+   ${tooMany?`<p class="err" style="margin:0">${n} 人的壞人方只有 ${BADN[n]||2} 個位置，扣掉刺客最多再放 ${(BADN[n]||2)-1} 個壞人方特殊角色，現在選了 ${badSp(o)} 個。</p>`:''}</div>
+  ${host?`<button class="btn pri" data-a="start" ${n>=MINP&&!tooMany?'':'disabled'}>${n>=MINP?(tooMany?'壞人方特殊角色太多，先拿掉一個':`開始遊戲（${n} 人：好人 ${n-BADN[n]}、壞人 ${BADN[n]}）`):`還差 ${MINP-n} 人才能開始`}</button>`:'<p class="note">等房主按開始…</p>'}
   <p class="note" style="margin:0">5 到 10 人。人不夠可以加電腦玩家。</p></div>`}
 function leave(){if(unsub)unsub();if(aunsub)aunsub();unsub=aunsub=null;clearInterval(pollT);S=null;ref=null;ui={};acts={};try{localStorage.removeItem('hr-room')}catch(e){}lobby()}
 
@@ -357,8 +373,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-s
  if(!host)return;
  if(a==='addbot'){if(S.players.length>=MAXP)return;const used=new Set(S.players.map(p=>p.name)),b=BN.find(x=>!used.has('電腦'+x))||'玩家';S.players.push({id:'bot'+Date.now(),name:'電腦'+b,bot:1});return commit()}
  if(a==='rmbot'){S.players=S.players.filter(p=>p.id!==t.dataset.id);return commit()}
- if(a==='start'){if(S.players.length<MINP||S.players.length>MAXP)return;return startGame()}
- if(a==='again'){const last=S.leader,next=S.players[last]?S.players[(last+1)%N()].id:null;S={v:1,phase:'lobby',host:me,players:S.players.map(p=>({id:p.id,name:p.name,bot:p.bot||0})),log:[],at:Date.now(),sv:S.sv,next};return commit()}
+ if(a==='opt'){S.opt=Object.assign({},S.opt);S.opt[t.dataset.k]=!S.opt[t.dataset.k];return commit()}
+ if(a==='start'){const n=S.players.length;if(n<MINP||n>MAXP)return;if(badSp(S.opt)>BADN[n]-1)return toast('壞人方特殊角色太多，先拿掉一個');return startGame()}
+ if(a==='again'){const last=S.leader,next=S.players[last]?S.players[(last+1)%N()].id:null;S={v:1,phase:'lobby',host:me,players:S.players.map(p=>({id:p.id,name:p.name,bot:p.bot||0})),log:[],at:Date.now(),sv:S.sv,next,opt:S.opt||{}};return commit()}
 });
 function confirmStab(j){const d=document.createElement('div');d.id='mdl';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
  d.style.cssText='position:fixed;inset:0;z-index:30;background:rgba(8,10,22,.6);display:grid;place-items:center;padding:16px';
