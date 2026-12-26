@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>好人與壞人</title>
+<meta name="claude:search" content="5 到 10 人的線上身分推理派對遊戲。大家偷偷拿到好人方或壞人方的身分，輪流當隊長挑人出任務，全員投票決定隊伍，出任務的人偷偷出成功或失敗；好人方先成功三次、壞人方先搞砸三次就贏。有先知和刺客兩個特殊角色。類似組隊出任務、投票找內鬼的陣營推理桌遊。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@900&family=Outfit:wght@600;800&display=swap">
+<style>
+/* VOICE tense party game for friends, clear and quick
+   PICTURE the mission track: five big tokens that fill with results, players seated below
+   COLOUR night indigo ground, cream text, blue for 好人方, orange for 壞人方, gold for 隊長 (no red/green pairing)
+   TYPE Noto Serif TC 900 titles, Noto Sans TC body, Outfit figures */
+:root{color-scheme:dark;--bg:#12152a;--ink:#f5efe3;--mute:#a9adc6;--line:#2a2f52;--card:#1a1e3a;--deep:#0d1022;--g:#4c8dff;--gk:#2f6fd6;--b:#ff8a3d;--bk:#b4531a;--gold:#ffd25e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:900;line-height:1.1}
+h1{font:900 clamp(30px,4.6vw,46px)/1.05 "Noto Serif TC",serif;letter-spacing:.02em}
+h1 em{font-style:normal;color:var(--b)}h1 i{font-style:normal;color:var(--g)}
+h2{font-size:22px}h3{font-size:16px;margin-bottom:8px}
+.num{font-family:Outfit,"Noto Sans TC",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+button,input{font:inherit;font-size:16px;color:var(--ink)}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1d1606;font-weight:900}
+.btn.gd{background:var(--gk);border-color:var(--g);color:#fff;font-weight:900}
+.btn.bd{background:var(--bk);border-color:var(--b);color:#fff;font-weight:900}
+.btn:disabled{opacity:.4;cursor:default}
+input{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--deep)}
+.top{padding:16px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,#1b2350,#3a2216)}
+.top p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.room{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.code{font:800 20px Outfit,sans-serif;letter-spacing:.14em;background:var(--deep);border-radius:10px;padding:4px 12px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 64px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--gold);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;z-index:9;max-width:90vw}
+.toast[hidden]{display:none}
+.card{display:inline-grid;justify-items:center;gap:2px;width:64px;vertical-align:top}
+.card svg{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.card b{font-size:12px;white-space:nowrap}
+.card.lg{width:96px}.card.lg b{font-size:15px}
+.card.xl{width:clamp(96px,13vw,150px)}.card.xl b{font-size:16px}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--deep);color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.tag.lead{background:var(--gold);color:#1d1606;font-weight:900}
+.tag.team{background:#2b3366;color:var(--ink);font-weight:700}
+.tag.yes{background:var(--gk);color:#fff}.tag.no{background:var(--bk);color:#fff}
+.tag.g{background:var(--gk);color:#fff}.tag.b{background:var(--bk);color:#fff}
+.tag.done{background:#2b3366;color:var(--ink)}
+
+/* lobby */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center}
+.stage{position:relative;height:clamp(240px,32vw,360px);border-radius:24px;background:radial-gradient(circle closest-side at 50% 55%,#24306b 0 60%,#1a1e3a 61% 99%,transparent 100%)}
+.stage .card{position:absolute;left:50%;top:50%}
+.stage .card:nth-child(1){transform:translate(-135%,-50%) rotate(-12deg)}
+.stage .card:nth-child(2){transform:translate(-50%,-58%)}
+.stage .card:nth-child(3){transform:translate(35%,-50%) rotate(12deg)}
+.lobby{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+.lobby .box{display:grid;gap:10px;align-content:start}
+.steps{margin:12px 0 0;padding-left:1.3em;display:grid;gap:6px}
+.big{font:800 40px Outfit,sans-serif;letter-spacing:.16em}
+.pls{display:grid;gap:6px}
+.pl{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--deep)}
+.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* game */
+.game{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;align-items:start}
+.main{display:grid;gap:14px}
+.track{background:linear-gradient(180deg,#1f2550,#171b38);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;gap:14px}
+.qs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.q{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px;background:var(--deep);border:3px solid var(--line);text-align:center;position:relative}
+.q b{font:800 clamp(22px,3.4vw,34px)/1 Outfit,sans-serif}
+.q small{font-size:clamp(10px,1.2vw,12px);color:var(--mute)}
+.q.on{border-color:var(--gold);box-shadow:0 0 0 5px rgba(255,210,94,.18)}
+.q.ok{background:var(--gk);border-color:var(--g)}.q.ok small{color:#dbe7ff}
+.q.no{background:var(--bk);border-color:var(--b)}.q.no small{color:#ffe2cf}
+.q svg{width:46%;height:auto}
+.q .two{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);font-size:11px;background:var(--gold);color:#1d1606;border-radius:999px;padding:0 7px;white-space:nowrap;font-weight:900}
+.rj{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.rj i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:800 11px Outfit,sans-serif;font-style:normal;color:var(--mute)}
+.rj i.on{background:var(--b);border-color:var(--b);color:#fff}
+.rj i:last-child{border-style:dashed}
+.score{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
+.score b{font-size:22px}
+.act{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+.act.go{border-color:var(--gold)}
+.act h2{font-size:clamp(18px,2.4vw,22px)}
+.act p{margin:0;color:var(--mute);font-size:14px}
+.vbtn{display:flex;gap:10px;flex-wrap:wrap}
+.vbtn .btn{min-width:7.5em;min-height:52px;font-size:18px}
+.qc{display:flex;gap:14px;flex-wrap:wrap}
+.qc button{border:0;background:none;padding:0;border-radius:10px}
+.qc button:disabled{opacity:.3;cursor:default}
+.qc button:not(:disabled):hover{transform:translateY(-4px)}
+.qc .card{width:92px}
+.res{display:flex;gap:14px;align-items:center}
+.res.pop .card{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.5) rotateY(90deg)}100%{transform:none}}
+.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.seat{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 12px;display:grid;gap:6px;align-content:start;text-align:left;color:var(--ink);font:inherit}
+button.seat{cursor:pointer}button.seat:hover{border-color:var(--gold)}
+.seat.lead{border-color:var(--gold)}
+.seat.sel{background:#2b3366;border-color:var(--g);box-shadow:0 0 0 3px rgba(76,141,255,.3)}
+.seat.me{background:#20264d}
+.seat .nm{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .tg{display:flex;gap:4px;flex-wrap:wrap}
+.over{background:var(--card);border:3px solid var(--gold);border-radius:18px;padding:18px;display:grid;gap:8px;text-align:center}
+.over h2{font:900 clamp(26px,3.6vw,36px)/1.1 "Noto Serif TC",serif}
+.panel{display:grid;gap:14px}
+.role{width:100%;border:0;background:none;padding:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left}
+.role .card{width:88px}
+.role strong{font-size:22px;font-weight:900;display:block}
+.know{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--deep);font-size:14px}
+.rules{display:grid;gap:8px;font-size:14px}
+.rules table{border-collapse:collapse;width:100%;font-size:13px}
+.rules td,.rules th{border-bottom:1px solid var(--line);padding:4px 2px;text-align:center}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:260px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px solid var(--line)}
+.snd{position:fixed;right:14px;bottom:14px;z-index:20;display:flex;gap:6px}
+.bgm{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.bgm[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.res.pop .card{animation:none}.qc button:hover{transform:none}}
+@media(max-width:900px){.game,.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div><h1><i>好人</i>與<em>壞人</em></h1><p>組隊出任務，投票找出混進來的壞人</p></div>
+ <div class="room" id="room"></div>
+</header>
+<main class="wrap" id="app"><p class="note">載入中…</p></main>
+<div class="toast" id="toast" hidden></div>
+<div class="snd"><button class="bgm" id="sfx" type="button" aria-pressed="true">音效 開</button><button class="bgm" id="bgm" type="button" aria-pressed="false">♪ 音樂 關</button></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const INCLAUDE=!!(window.claude&&window.claude.use);
+const NOPERM=INCLAUDE?'沒有權限寫入：請房主把你加成「編輯者」':'送不出去：請確認網路後再試一次';
+const TEAM={5:[2,3,2,3,3],6:[2,3,4,3,4],7:[2,3,3,4,4],8:[3,4,4,5,5],9:[3,4,4,5,5],10:[3,4,4,5,5]};
+const BADN={5:2,6:2,7:3,8:3,9:3,10:4};
+const RN={seer:'先知',good:'好人',asn:'刺客',bad:'壞人'};
+const isBad=r=>r==='bad'||r==='asn';
+const SIDE=r=>isBad(r)?'壞人方':'好人方';
+const MINP=5,MAXP=10,BN=['阿明','小華','阿凱','佳佳','小芸','阿哲','小安','阿寶','小魚','阿光'];
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---- 卡面（0..100 × 0..140） ---- */
+const ART={
+ back:`<rect width="100" height="140" rx="10" fill="#1d2350"/><rect x="6" y="6" width="88" height="128" rx="7" fill="none" stroke="#ffd25e" stroke-width="2"/><text x="50" y="86" font-size="54" text-anchor="middle" fill="#ffd25e" font-family="Noto Serif TC,serif" font-weight="900">?</text>`,
+ good:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><path d="M50 30l28 10v26q0 30-28 44q-28-14-28-44v-26z" fill="#fff"/><path d="M37 68l9 9 18-20" stroke="#2f6fd6" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+ seer:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><path d="M14 72q36-40 72 0q-36 40-72 0z" fill="#fff"/><circle cx="50" cy="72" r="15" fill="#1d2350"/><circle cx="50" cy="72" r="6" fill="#ffd25e"/><path d="M50 24v12M28 32l7 9M72 32l-7 9" stroke="#ffd25e" stroke-width="4" stroke-linecap="round"/>`,
+ bad:`<rect width="100" height="140" rx="10" fill="#b4531a"/><path d="M16 60q34-14 68 0q-2 26-20 30q-10 2-14-8q-4 10-14 8q-18-4-20-30z" fill="#1a1022"/><path d="M28 66q8-5 14 2M58 68q6-7 14-2" stroke="#ff8a3d" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+ asn:`<rect width="100" height="140" rx="10" fill="#1a1022"/><circle cx="50" cy="70" r="28" fill="none" stroke="#ff8a3d" stroke-width="5"/><circle cx="50" cy="70" r="12" fill="none" stroke="#ff8a3d" stroke-width="4"/><path d="M50 32v18M50 90v18M12 70h18M70 70h18" stroke="#ff8a3d" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="70" r="3.5" fill="#ffd25e"/>`,
+ ok:`<rect width="100" height="140" rx="10" fill="#2f6fd6"/><circle cx="50" cy="70" r="30" fill="#fff"/><path d="M35 70l11 11 20-23" stroke="#2f6fd6" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+ fail:`<rect width="100" height="140" rx="10" fill="#b4531a"/><circle cx="50" cy="70" r="30" fill="#1a1022"/><path d="M38 58l24 24M62 58l-24 24" stroke="#ff8a3d" stroke-width="8" stroke-linecap="round"/>`
+};
+const CNM={back:'',good:'好人',seer:'先知',bad:'壞人',asn:'刺客',ok:'成功',fail:'失敗'};
+const svg=t=>`<svg viewBox="0 0 100 140" aria-hidden="true">${ART[t]}</svg>`;
+const card=(t,cls='',label)=>`<span class="card ${cls}" role="img" aria-label="${label??CNM[t]??'牌背'}">${svg(t)}<b>${label??CNM[t]}</b></span>`;
+const ICO={ok:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21l8 8 15-17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',no:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 11l18 18M29 11l-18 18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>',
+ crown:'<svg viewBox="0 0 20 14" width="13" height="10" aria-hidden="true"><path d="M1 13l1-10 5 5 3-7 3 7 5-5 1 10z" fill="currentColor"/></svg>'};
+
+/* ---- state ---- */
+let S=null,me=null,db=null,ref=null,unsub=null,aunsub=null,ui={},acts={},maxSv=0,pollT=null,pollBusy=false,writing=Promise.resolve(),pendingTimer=null;
+const N=()=>S.players.length;
+const nm=i=>S.players[i].name;
+const myIdx=()=>S?S.players.findIndex(p=>p.id===me):-1;
+const log=t=>{S.log.unshift(t);S.log=S.log.slice(0,80)};
+const pidKey=id=>String(id).replace(/[^\w-]/g,'_');
+const vkey=()=>`v-${S.r}-${S.att}`,qkey=()=>`q-${S.r}`;
+const actOf=(j,k)=>{const a=acts[S.players[j].id];return a&&a.gid===S.gid&&a.k===k?a:null};
+const need=()=>TEAM[N()][S.r];
+const twoFail=r=>N()>=7&&r===3;
+const score=()=>[S.quests.filter(q=>q&&q.ok).length,S.quests.filter(q=>q&&!q.ok).length];
+let tt=null;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3200)}
+
+/* ---- rules ---- */
+function newGame(players){const n=players.length,b=BADN[n];
+ const roles=shuf(['seer',...Array(n-b-1).fill('good'),'asn',...Array(b-1).fill('bad')]);
+ const k=players.findIndex(p=>S.next&&p.id===S.next),leader=k>=0?k:Math.floor(Math.random()*n);
+ return{v:1,phase:'team',host:S.host,players:players.map(p=>({id:p.id,name:p.name,bot:p.bot?1:0})),roles,gid:Date.now(),r:0,att:0,leader,team:[],quests:[null,null,null,null,null],lastVote:null,lastQuest:null,pick:null,win:null,why:null,log:[]}}
+function startGame(){const cont=S.next&&S.players.some(p=>p.id===S.next);S=newGame(S.players);const n=N();
+ log(`遊戲開始！${n} 人：好人方 ${n-BADN[n]}、壞人方 ${BADN[n]}。${nm(S.leader)} ${cont?'延續上一局':''}當第一任隊長`);commit()}
+function end(w,why){S.phase='over';S.win=w;S.why=why;log(why)}
+function nextLeader(){S.leader=(S.leader+1)%N();S.team=[];S.phase='team'}
+function doPropose(team){if(S.phase!=='team'||team.length!==need())return;S.team=team.slice().sort((a,b)=>a-b);S.phase='vote';
+ log(`隊長 ${nm(S.leader)} 提名：${S.team.map(nm).join('、')}`);commit()}
+function resolve(){if(!S||S.host!==me)return;const n=N();
+ if(S.phase==='vote'){const k=vkey();if(!S.players.every((_,j)=>actOf(j,k)))return;
+  const v=S.players.map((_,j)=>actOf(j,k).v?1:0),yes=v.reduce((a,b)=>a+b,0),ok=yes>n/2;
+  S.lastVote={r:S.r,att:S.att,team:S.team.slice(),v,ok,id:Date.now()};
+  log(`投票結果：${yes} 同意、${n-yes} 反對，${ok?'通過！隊伍出發':'沒通過'}`);
+  if(ok)S.phase='quest';else{S.att++;if(S.att>=5)end('b','連續 5 次組隊都沒通過，壞人方獲勝');else nextLeader()}
+  return commit()}
+ if(S.phase==='quest'){const k=qkey();if(!S.team.every(j=>actOf(j,k)))return;
+  const fails=S.team.filter(j=>!actOf(j,k).v).length,ok=fails<(twoFail(S.r)?2:1);
+  S.quests[S.r]={ok,fails,size:S.team.length};S.lastQuest={r:S.r,ok,fails,id:Date.now()};
+  log(`任務 ${S.r+1}：${ok?'成功':'失敗'}（${fails} 張失敗）`);
+  const[w,l]=score();
+  if(l>=3)end('b','三個任務失敗，壞人方獲勝');
+  else if(w>=3){S.phase='assassin';log('好人方完成三個任務！刺客還有最後一次機會：猜出誰是先知')}
+  else{S.r++;S.att=0;nextLeader()}
+  return commit()}}
+function assassinate(j){if(S.phase!=='assassin'||isBad(S.roles[j]))return;S.pick=j;
+ if(S.roles[j]==='seer')end('b',`刺客猜中 ${nm(j)} 是先知！壞人方反敗為勝`);else end('g',`刺客猜錯了，${nm(j)} 不是先知。好人方獲勝`);commit()}
+
+/* ---- persistence ---- */
+function commit(){if(!S||!ref)return;S.at=Date.now();S.sv=Math.max(S.sv||0,maxSv)+1;maxSv=S.sv;render();const copy=JSON.parse(JSON.stringify(S)),r=ref;
+ writing=writing.then(()=>r.set(copy)).catch(e=>{refetch(true);toast(e&&e.code==='invalid_argument'?NOPERM:'同步失敗，請再試一次')})}
+function sendAct(pid,k,v){if(!db||!ui.code||!S)return;const o={id:pid,gid:S.gid,k,v:v?1:0,at:Date.now()};acts[pid]=o;render();
+ db.doc(`games/${ui.code}/acts/${pidKey(pid)}`).set(o).catch(()=>toast('送出失敗，請再試一次'))}
+
+/* ---- 電腦玩家（房主的裝置代為操作；只是隨機亂玩，讓人不夠時能試玩） ---- */
+function botTick(){if(!S||S.host!==me||S.phase==='over')return;const n=N();ui.bt=ui.bt||{};
+ const later=(key,ms,fn)=>{if(ui.bt[key])return;ui.bt[key]=1;setTimeout(()=>{try{fn()}catch(e){console.error(e)}},ms)};
+ const base=S.gid+'-'+S.r+'-'+S.att;
+ if(S.phase==='team'&&S.players[S.leader].bot)later('t'+base,1600,()=>{if(S.phase!=='team'||S.gid+'-'+S.r+'-'+S.att!==base)return;
+  const L=S.leader,others=shuf(S.players.map((_,j)=>j).filter(j=>j!==L));doPropose([L,...others].slice(0,need()))});
+ if(S.phase==='vote'){const k=vkey(),badIn=S.team.some(j=>isBad(S.roles[j]));
+  S.players.forEach((p,j)=>{if(!p.bot||actOf(j,k))return;later('v'+base+'-'+j,900+j*350,()=>{if(S.phase!=='vote'||vkey()!==k)return;
+   const bad=isBad(S.roles[j]),inT=S.team.includes(j);let yes=bad?(badIn||Math.random()<.3):(S.att>=3||inT?Math.random()<.85:Math.random()<.5);
+   if(S.roles[j]==='seer')yes=!badIn||S.att>=4;sendAct(p.id,k,yes)})})}
+ if(S.phase==='quest'){const k=qkey();S.team.forEach(j=>{const p=S.players[j];if(!p.bot||actOf(j,k))return;later('q'+S.gid+'-'+S.r+'-'+j,1200+j*300,()=>{if(S.phase!=='quest'||qkey()!==k)return;
+   sendAct(p.id,k,isBad(S.roles[j])?Math.random()<.25:true)})})}
+ if(S.phase==='assassin'){const a=S.roles.indexOf('asn');if(a>=0&&S.players[a].bot)later('a'+S.gid,2500,()=>{if(S.phase!=='assassin')return;
+  const c=S.players.map((_,j)=>j).filter(j=>!isBad(S.roles[j]));assassinate(c[Math.floor(Math.random()*c.length)])})}}
+
+/* ---- render ---- */
+function render(){
+ if(!S)return lobby();
+ renderRoom();
+ if(S.phase==='lobby')return waitRoom();
+ resolve();
+ sfxCheck();
+ const i=myIdx(),n=N(),mine=i>=0,myRole=mine?S.roles[i]:null,over=S.phase==='over';
+ if(ui.pg!==S.gid){ui.pg=S.gid;ui.peek=false;ui.sel=[]}
+ const isLead=mine&&S.phase==='team'&&i===S.leader,isAsn=mine&&S.phase==='assassin'&&myRole==='asn';
+ if(!isLead)ui.sel=[];
+ const[w,l]=score();
+ const qs=S.quests.map((q,r)=>`<div class="q ${q?(q.ok?'ok':'no'):(r===S.r&&!over?'on':'')}">${q?`${q.ok?ICO.ok:ICO.no}<small>${q.fails} 張失敗</small>`:`<b>${TEAM[n][r]}</b><small>任務 ${r+1}・${TEAM[n][r]} 人</small>`}${twoFail(r)&&!q?'<span class="two">要 2 張失敗</span>':''}</div>`).join('');
+ const rj=[1,2,3,4,5].map(k=>`<i class="${k<=S.att?'on':''}">${k}</i>`).join('');
+ let act='';
+ if(S.phase==='team'){
+  if(isLead){const sel=ui.sel||[];act=`<div class="act go"><h2>你是隊長：挑 ${need()} 個人出任務 ${n>=7&&S.r===3?'（這次要 2 張失敗才算失敗）':''}</h2><p>點下方的玩家加入或取消，可以選自己。已選 ${sel.length}／${need()}：${sel.map(j=>esc(nm(j))).join('、')||'還沒選'}</p>
+   <div class="row"><button class="btn pri" data-a="propose" ${sel.length===need()?'':'disabled'}>送出隊伍，讓大家投票</button>${S.att?`<span class="note">這一輪已經被否決 ${S.att} 次</span>`:''}</div></div>`}
+  else act=`<div class="act"><h2>${esc(nm(S.leader))} 當隊長，正在挑 ${need()} 個人</h2><p>${S.players[S.leader].bot?'電腦玩家挑選中…':'大家可以先討論要派誰。'}</p></div>`}
+ else if(S.phase==='vote'){const k=vkey(),done=S.players.filter((_,j)=>actOf(j,k)).length,my=mine?actOf(i,k):null;
+  act=`<div class="act ${mine&&!my?'go':''}"><h2>要不要讓這支隊伍出任務？</h2><p>隊伍：${S.team.map(j=>esc(nm(j))).join('、')}。大家投完才一起公布，過半數同意才出發。已投 ${done}／${n}</p>
+   ${mine?(my?`<p>你投了「${my.v?'同意':'反對'}」，等其他人…（投票公布前可以改）</p><div class="vbtn"><button class="btn ${my.v?'':'gd'}" data-a="vote" data-v="1">改成同意</button><button class="btn ${my.v?'bd':''}" data-a="vote" data-v="0">改成反對</button></div>`:`<div class="vbtn"><button class="btn gd" data-a="vote" data-v="1">同意</button><button class="btn bd" data-a="vote" data-v="0">反對</button></div>`):''}</div>`}
+ else if(S.phase==='quest'){const k=qkey(),done=S.team.filter(j=>actOf(j,k)).length,on=mine&&S.team.includes(i),my=on?actOf(i,k):null;
+  act=`<div class="act ${on&&!my?'go':''}"><h2>任務 ${S.r+1} 進行中</h2><p>出任務的人偷偷選「成功」或「失敗」，公布時只看得到幾張失敗，不知道是誰出的。${twoFail(S.r)?'這次要 2 張失敗才算失敗。':''}已出 ${done}／${S.team.length}</p>
+   ${on?(my?'<p>你已經出牌了，等其他人…</p>':`<div class="qc"><button data-a="quest" data-v="1" aria-label="出成功">${card('ok')}</button><button data-a="quest" data-v="0" ${isBad(myRole)?'':'disabled'} aria-label="出失敗">${card('fail')}</button></div><p>${isBad(myRole)?'你是壞人方：可以出成功裝好人，也可以出失敗搞砸任務。':'你是好人方：只能出成功。'}</p>`):''}</div>`}
+ else if(S.phase==='assassin'){act=`<div class="act ${isAsn?'go':''}"><h2>${isAsn?'你是刺客：點一個你認為是先知的人':'刺客正在猜誰是先知'}</h2><p>好人方已經完成三個任務。刺客猜中先知，壞人方就反敗為勝。${isAsn?'壞人方的同伴可以一起討論。':''}</p></div>`}
+ const lq=S.lastQuest&&!over&&S.phase!=='assassin'&&S.lastQuest.r===S.r-1&&S.phase==='team'&&S.att===0?S.lastQuest:null;
+ const lqNew=lq&&ui.seenQ!==lq.id;if(lq)ui.seenQ=lq.id;
+ const lqHtml=lq?`<div class="act"><div class="res ${lqNew?'pop':''}">${card(lq.ok?'ok':'fail','lg')}<div><h2>任務 ${lq.r+1} ${lq.ok?'成功':'失敗'}</h2><p>出了 ${lq.fails} 張失敗</p></div></div></div>`:'';
+ const lv=S.lastVote;const showV=lv&&((lv.r===S.r&&lv.att===S.att-1&&S.phase==='team')||(lv.r===S.r&&lv.att===S.att&&S.phase!=='team'));
+ const overHtml=over?`<div class="over"><h2>${S.win==='g'?'好人方獲勝！':'壞人方獲勝！'}</h2><p style="margin:0">${esc(S.why)}</p>${mine?`<p style="margin:0;font-weight:900">${(isBad(myRole)?'b':'g')===S.win?'你贏了':'你輸了'}</p>`:''}
+  <div class="row" style="justify-content:center">${S.host===me?'<button class="btn pri" data-a="again">再玩一場</button>':'<span class="note">等房主開下一場…</span>'}</div></div>`:'';
+ const seats=S.players.map((p,j)=>{const clickable=(isLead)||(isAsn&&!isBad(S.roles[j])),sel=(ui.sel||[]).includes(j)||(isAsn&&false);
+  const tags=[j===S.leader&&!over?`<span class="tag lead">${ICO.crown}隊長</span>`:'',S.team.includes(j)&&(S.phase==='vote'||S.phase==='quest')?'<span class="tag team">出任務</span>':'',j===i?'<span class="tag">你</span>':'',p.bot?'<span class="tag">電腦</span>':'',
+   S.phase==='vote'&&actOf(j,vkey())?'<span class="tag done">已投</span>':'',S.phase==='quest'&&S.team.includes(j)&&actOf(j,qkey())?'<span class="tag done">已出牌</span>':'',
+   showV?`<span class="tag ${lv.v[j]?'yes':'no'}">${lv.v[j]?'同意':'反對'}</span>`:'',
+   over?`<span class="tag ${isBad(S.roles[j])?'b':'g'}">${RN[S.roles[j]]}・${SIDE(S.roles[j])}</span>`:'',over&&S.pick===j?'<span class="tag lead">被刺</span>':''].join('');
+  const inner=`<span class="nm">${esc(p.name)}</span><span class="tg">${tags}</span>`;
+  return clickable?`<button class="seat ${j===S.leader?'lead':''} ${sel?'sel':''} ${j===i?'me':''}" data-seat="${j}" aria-pressed="${sel}">${inner}</button>`:`<div class="seat ${j===S.leader&&!over?'lead':''} ${j===i?'me':''}">${inner}</div>`}).join('');
+ let side='';
+ if(mine){const r=myRole,bads=S.players.map((_,j)=>j).filter(j=>isBad(S.roles[j]));
+  const know=r==='seer'?`你看得到所有壞人：<b style="color:var(--b)">${bads.map(j=>esc(nm(j))).join('、')}</b>。別講太明白，不然刺客會找到你。`
+   :isBad(r)?`你的壞人同伴：<b style="color:var(--b)">${bads.filter(j=>j!==i).map(j=>esc(nm(j))).join('、')||'沒有'}</b>。${r==='asn'?'好人方完成三個任務時，你要猜出誰是先知。':''}`
+   :'你不知道誰是壞人，靠投票和任務結果推理吧。';
+  side+=`<div class="box"><button class="role" data-a="peek" aria-label="${ui.peek?'蓋起來':'看身分'}">${card(ui.peek?r:'back')}<span>${ui.peek?`<strong style="color:${isBad(r)?'var(--b)':'var(--g)'}">你是${RN[r]}</strong><span class="note">${SIDE(r)}・點一下蓋起來</span>`:'<strong>你的身分</strong><span class="note">點一下偷看，別讓旁邊的人看到。</span>'}</span></button>${ui.peek?`<div class="know">${know}</div>`:''}</div>`}
+ else side+=`<div class="box"><h3>觀戰中</h3><p class="note" style="margin:0">你看得到投票和任務結果，看不到身分。</p></div>`;
+ side+=`<div class="box rules"><h3>怎麼玩</h3>
+  <div>好人方要讓 3 個任務<b style="color:var(--g)">成功</b>；壞人方要讓 3 個任務<b style="color:var(--b)">失敗</b>。</div>
+  <div>1. 隊長挑人 → 2. 全員投票，過半同意才出發，否決就換下一位隊長（同一輪連續否決 5 次壞人方贏）→ 3. 出任務的人偷偷出牌，好人只能出成功，有失敗就算任務失敗。</div>
+  <div><b style="color:var(--g)">先知</b>看得到所有壞人；<b style="color:var(--b)">壞人</b>彼此認識。好人方完成 3 個任務後，<b style="color:var(--b)">刺客</b>猜中先知就反敗為勝。</div>
+  <table><tr><th>人數</th><th>好人</th><th>壞人</th><th>每個任務人數</th></tr>${[5,6,7,8,9,10].map(k=>`<tr ${k===n?'style="color:var(--gold);font-weight:700"':''}><td>${k}</td><td>${k-BADN[k]}</td><td>${BADN[k]}</td><td>${TEAM[k].join('-')}</td></tr>`).join('')}</table>
+  <div class="note">7 人以上，第 4 個任務要 2 張失敗才算失敗。</div></div>
+  <div class="box"><h3>紀錄</h3><ul class="log">${S.log.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
+ $('#app').innerHTML=`<div class="game"><div class="main">
+  <div class="track"><div class="qs">${qs}</div>
+   <div class="row" style="justify-content:space-between"><div class="score"><span>成功 <b class="num" style="color:var(--g)">${w}</b></span><span>失敗 <b class="num" style="color:var(--b)">${l}</b></span></div><div class="rj"><span>這一輪否決</span>${rj}</div></div></div>
+  ${overHtml}${lqHtml}${act}<div class="seats">${seats}</div></div>
+  <div class="panel">${side}</div></div>`;
+ botTick();
+}
+function renderRoom(){const r=$('#room');if(!S){r.innerHTML='';return}
+ r.innerHTML=`${myIdx()<0?'<span class="tag">觀戰中</span>':''}<span>房號</span><span class="code">${esc(ui.code)}</span><button class="btn" data-a="leave">離開</button>`}
+
+/* ---- lobby ---- */
+function lobby(msg){$('#room').innerHTML='';
+ let nv='';try{nv=localStorage.getItem('hr-name')||''}catch(e){}
+ $('#app').innerHTML=`<div class="hero"><div class="stage">${card('seer','xl')}${card('back','xl','？')}${card('asn','xl')}</div><div>
+  <h2 style="font-size:clamp(26px,3.4vw,36px)">誰是好人，誰是壞人？</h2>
+  <p>每個人偷偷拿到身分。輪流當隊長挑人出任務、全員投票決定隊伍，出任務的人再偷偷出成功或失敗。好人方先成功 3 次就贏，壞人方先搞砸 3 次就贏。</p>
+  <ol class="steps"><li>5 到 10 人，每個人用自己的手機加入同一個房間。</li>${INCLAUDE?'<li>好友要有 Claude 帳號，並被你從分享選單用 email 邀請成「編輯者」。</li>':'<li>把這個網址傳給朋友，打開就能玩，不用註冊。</li>'}<li>人不夠可以加電腦玩家試玩（電腦只會隨機亂玩）。</li></ol>
+  ${msg?`<p class="err">${esc(msg)}</p>`:''}
+  <div class="lobby">
+   <div class="box"><h3>開房間</h3><label class="note" for="nm">你的暱稱</label><input id="nm" maxlength="12" value="${esc(nv)}" placeholder="例如：Kiwi">
+    <button class="btn pri" data-a="create" ${db?'':'disabled'}>建立房間</button></div>
+   <div class="box"><h3>加入或觀戰</h3><input id="jc" maxlength="4" placeholder="4 個字母的房號" style="text-transform:uppercase">
+    <div class="row"><button class="btn" data-a="join" ${db?'':'disabled'}>加入</button><button class="btn" data-a="watch" ${db?'':'disabled'}>觀戰</button></div>
+    <p class="note" style="margin:0">${db?'加入要先在左邊填暱稱；觀戰不用。':(INCLAUDE?'要登入 Claude 才能玩，連線中請稍候。':'連線中，請稍候…')}</p></div>
+  </div></div></div>`}
+const code4=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
+function myName(){const n=($('#nm')&&$('#nm').value.trim())||'';try{localStorage.setItem('hr-name',n)}catch(e){}return n}
+async function create(){const n=myName();if(!n)return toast('先填暱稱');if(!me||!db)return toast(INCLAUDE?'要登入 Claude 才能玩':'還在連線，請稍候再按');
+ const c=code4(),s={v:1,phase:'lobby',host:me,players:[{id:me,name:n}],log:[],at:Date.now(),sv:1};
+ try{await db.doc('games/'+c).set(s)}catch(e){return toast(e&&e.code==='invalid_argument'?NOPERM:'建立失敗，請再試一次')}connect(c)}
+async function fetchRoom(){const c=($('#jc').value||'').trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){toast('房號是 4 個英文字母');return null}
+ let snap;try{snap=await db.doc('games/'+c).get()}catch(e){toast('找不到房間');return null}if(!snap.exists){toast('找不到這個房間');return null}return{c,s:JSON.parse(JSON.stringify(snap.data()))}}
+async function watch(){const r=await fetchRoom();if(r)connect(r.c)}
+async function join(){const n=myName();if(!n)return toast('先在「開房間」填暱稱');const r=await fetchRoom();if(!r)return;const{c,s}=r;
+ if(!s.players.some(p=>p.id===me)){if(s.phase!=='lobby')toast('遊戲已經開始，你會以觀戰模式加入');else if(s.players.length>=MAXP)return toast('房間已經滿 '+MAXP+' 人');
+  else{s.players.push({id:me,name:n});s.sv=(s.sv||0)+1;s.at=Date.now();try{await db.doc('games/'+c).set(s)}catch(e){return toast('加入失敗：'+NOPERM)}}}
+ connect(c)}
+function applyRemote(d,force){if(!d)return;const sv=d.sv||0,cur=S?(S.sv||0):-1;if(!force&&S&&(sv<cur||(sv===cur&&d.at===S.at)))return;maxSv=Math.max(maxSv,sv);S=JSON.parse(JSON.stringify(d));render()}
+function applyActs(qs){const o={};qs.docs.forEach(d=>{const x=d.data();if(x&&x.id)o[x.id]=x});if(JSON.stringify(o)===JSON.stringify(acts))return;acts=o;if(S&&S.phase!=='lobby')render()}
+function refetch(force){if(!ref||pollBusy)return;pollBusy=true;const r=ref,c=ui.code;
+ Promise.all([r.get(),db.collection('games/'+c+'/acts').get()]).then(([s,q])=>{if(r!==ref)return;if(s.exists)applyRemote(s.data(),force);applyActs(q)}).catch(()=>{}).finally(()=>{pollBusy=false})}
+function connect(c){ui={code:c};ref=db.doc('games/'+c);try{localStorage.setItem('hr-room',c)}catch(e){}
+ if(unsub)unsub();if(aunsub)aunsub();$('#app').innerHTML='<p class="note">連線中…</p>';S=null;maxSv=0;acts={};
+ clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>toast('連不上房間，資料可能還沒更新'),10000);
+ clearInterval(pollT);pollT=setInterval(()=>{if(ref&&document.visibilityState==='visible')refetch(false)},2000);
+ unsub=ref.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(pendingTimer);if(!s.exists){leave();return lobby('房間不見了')}applyRemote(s.data(),false)},()=>{clearTimeout(pendingTimer);toast('連線中斷，請重新整理')});
+ aunsub=db.collection('games/'+c+'/acts').onSnapshot(applyActs,()=>{})}
+function waitRoom(){const host=S.host===me,n=S.players.length;
+ $('#app').innerHTML=`<div class="box" style="max-width:560px;margin:20px auto;display:grid;gap:12px;padding:24px">
+  <h2>等待玩家加入</h2><p style="margin:0">把房號告訴朋友，打開這個遊戲輸入房號就能加入。</p><div class="big">${esc(ui.code)}</div>
+  <div class="pls">${S.players.map(p=>`<div class="pl"><b>${esc(p.name)}</b>${p.id===me?'<span class="tag">你</span>':''}${p.bot?'<span class="tag">電腦</span>':''}${p.id===S.host?'<span class="tag lead">房主</span>':''}${p.bot&&host?`<button class="btn" data-a="rmbot" data-id="${esc(p.id)}">移除</button>`:''}</div>`).join('')}</div>
+  ${host&&n<MAXP?'<button class="btn" data-a="addbot">＋ 加入電腦玩家</button>':''}
+  ${!S.players.some(p=>p.id===me)?'<p class="note"><b>你是觀戰者</b>，遊戲開始後會看到畫面。</p>':''}
+  ${host?`<button class="btn pri" data-a="start" ${n>=MINP?'':'disabled'}>${n>=MINP?`開始遊戲（${n} 人：好人 ${n-BADN[n]}、壞人 ${BADN[n]}）`:`還差 ${MINP-n} 人才能開始`}</button>`:'<p class="note">等房主按開始…</p>'}
+  <p class="note" style="margin:0">5 到 10 人。人不夠可以加電腦玩家。</p></div>`}
+function leave(){if(unsub)unsub();if(aunsub)aunsub();unsub=aunsub=null;clearInterval(pollT);S=null;ref=null;ui={};acts={};try{localStorage.removeItem('hr-room')}catch(e){}lobby()}
+
+/* ---- events ---- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-seat]');if(!t)return;
+ if(t.dataset.seat!=null){if(!S)return;const j=+t.dataset.seat,i=myIdx();
+  if(S.phase==='team'&&i===S.leader){const s=ui.sel||[];ui.sel=s.includes(j)?s.filter(x=>x!==j):s.length<need()?[...s,j]:s;if(!s.includes(j)&&s.length>=need())toast(`最多 ${need()} 人，先取消一個`);play('pick');return render()}
+  if(S.phase==='assassin'&&i>=0&&S.roles[i]==='asn'){ui.ask=j;return confirmStab(j)}
+  return}
+ const a=t.dataset.a;
+ if(a==='create')return create();if(a==='join')return join();if(a==='watch')return watch();if(a==='leave')return leave();
+ if(!S)return;const host=S.host===me,i=myIdx();
+ if(a==='peek'){ui.peek=!ui.peek;return render()}
+ if(a==='propose'){if(S.phase==='team'&&i===S.leader)doPropose(ui.sel||[]);return}
+ if(a==='vote'){if(S.phase==='vote'&&i>=0){sendAct(me,vkey(),t.dataset.v==='1');play('pick')}return}
+ if(a==='quest'){if(S.phase==='quest'&&i>=0&&S.team.includes(i)&&!actOf(i,qkey())){const v=t.dataset.v==='1';if(!v&&!isBad(S.roles[i]))return;sendAct(me,qkey(),v);play('pick')}return}
+ if(a==='stab'){const j=+t.dataset.j;$('#mdl')&&$('#mdl').remove();if(S.phase==='assassin'&&i>=0&&S.roles[i]==='asn')assassinate(j);return}
+ if(a==='nostab'){$('#mdl')&&$('#mdl').remove();return}
+ if(!host)return;
+ if(a==='addbot'){if(S.players.length>=MAXP)return;const used=new Set(S.players.map(p=>p.name)),b=BN.find(x=>!used.has('電腦'+x))||'玩家';S.players.push({id:'bot'+Date.now(),name:'電腦'+b,bot:1});return commit()}
+ if(a==='rmbot'){S.players=S.players.filter(p=>p.id!==t.dataset.id);return commit()}
+ if(a==='start'){if(S.players.length<MINP||S.players.length>MAXP)return;return startGame()}
+ if(a==='again'){const last=S.leader,next=S.players[last]?S.players[(last+1)%N()].id:null;S={v:1,phase:'lobby',host:me,players:S.players.map(p=>({id:p.id,name:p.name,bot:p.bot||0})),log:[],at:Date.now(),sv:S.sv,next};return commit()}
+});
+function confirmStab(j){const d=document.createElement('div');d.id='mdl';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+ d.style.cssText='position:fixed;inset:0;z-index:30;background:rgba(8,10,22,.6);display:grid;place-items:center;padding:16px';
+ d.innerHTML=`<div class="box" style="max-width:340px;width:100%;text-align:center;display:grid;gap:10px;border-color:var(--b)"><h2>確定刺殺 ${esc(nm(j))}？</h2><p class="note" style="margin:0">只有一次機會，猜中先知壞人方就贏。</p><div class="row" style="justify-content:center"><button class="btn bd" data-a="stab" data-j="${j}">確定</button><button class="btn" data-a="nostab">再想想</button></div></div>`;
+ document.body.append(d)}
+
+/* ---- 音效與背景音樂（瀏覽器即時合成） ---- */
+const AU={ctx:null,out:null,noise:null,sfx:true},AUs={};
+try{AU.sfx=localStorage.getItem('hr-sfx')!=='0'}catch(e){}
+function actx(){if(!AU.ctx){try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;AU.out=c.createGain();AU.out.gain.value=.55;AU.out.connect(c.destination);
+  const n=c.createBuffer(1,c.sampleRate,c.sampleRate),d=n.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;AU.noise=n}catch(e){return null}}
+ if(AU.ctx.state!=='running')AU.ctx.resume();return AU.ctx}
+function tone(f,t,d,g=.2,type='sine',f2,dest){const c=AU.ctx,o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.01);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(dest||AU.out);o.start(t);o.stop(t+d+.02)}
+function hiss(t,d,g,f,q=1,dest){const c=AU.ctx,src=c.createBufferSource(),bp=c.createBiquadFilter(),v=c.createGain();src.buffer=AU.noise;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+Math.min(.01,d/3));v.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(bp);bp.connect(v);v.connect(dest||AU.out);src.start(t,Math.random()*.5);src.stop(t+d+.02)}
+const SND={
+ pick(t){tone(660,t,.08,.1,'triangle')},
+ turn(t){tone(880,t,.3,.14);tone(1175,t+.12,.4,.12)},
+ vote(t){hiss(t,.2,.25,1800,1);[392,494,587].forEach((f,k)=>tone(f,t+.05+k*.05,.5,.08,'triangle'))},
+ yes(t){[523,659,784].forEach((f,k)=>tone(f,t+k*.08,.4,.12,'triangle'))},
+ no(t){tone(330,t,.25,.16,'triangle',260);tone(247,t+.2,.4,.14,'triangle',200)},
+ ok(t){[523,659,784,1047].forEach((f,k)=>tone(f,t+k*.09,.5,.13,'triangle'));tone(1568,t+.4,.6,.06)},
+ fail(t){tone(110,t,.5,.4,'sine',55);hiss(t,.2,.3,300,1);[233,220].forEach((f,k)=>tone(f,t+.1+k*.25,.5,.12,'sawtooth'))},
+ beat(t){for(let k=0;k<3;k++){tone(70,t+k*.7,.18,.5,'sine',45);tone(70,t+k*.7+.22,.16,.35,'sine',45)}},
+ win(t){[523,659,784,1047].forEach((f,k)=>tone(f,t+k*.13,k===3?.9:.25,.18,'triangle'));[523,659,784].forEach(f=>tone(f,t+.52,.9,.07))},
+ lose(t){[392,349,311,262].forEach((f,k)=>tone(f,t+k*.2,k===3?.7:.3,.15,'triangle'))}};
+function play(name,delay=0){if(!AU.sfx)return;const c=actx();if(!c||c.state!=='running')return;try{SND[name](c.currentTime+.02+delay)}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(AU.sfx)actx()},true);
+function sfxCheck(){const g=S.gid||0;
+ if(AUs.g!==g){AUs.g=g;AUs.v=S.lastVote&&S.lastVote.id;AUs.q=S.lastQuest&&S.lastQuest.id;AUs.ph=S.phase;AUs.turn=null;return}
+ if(S.lastVote&&S.lastVote.id!==AUs.v){AUs.v=S.lastVote.id;play('vote');play(S.lastVote.ok?'yes':'no',.35)}
+ if(S.lastQuest&&S.lastQuest.id!==AUs.q){AUs.q=S.lastQuest.id;play(S.lastQuest.ok?'ok':'fail',.2)}
+ if(S.phase!==AUs.ph){AUs.ph=S.phase;if(S.phase==='assassin')play('beat',.8);if(S.phase==='over'){const i=myIdx();play(i<0||(isBad(S.roles[i])?'b':'g')===S.win?'win':'lose',.9)}}
+ const i=myIdx();if(i<0)return;let need='';
+ if(S.phase==='team'&&i===S.leader)need='t'+S.r+'-'+S.att;
+ else if(S.phase==='vote'&&!actOf(i,vkey()))need=vkey();
+ else if(S.phase==='quest'&&S.team.includes(i)&&!actOf(i,qkey()))need=qkey();
+ else if(S.phase==='assassin'&&S.roles[i]==='asn')need='asn';
+ if(need&&AUs.turn!==need){AUs.turn=need;play('turn',.6)}}
+function sfxBtn(){const b=$('#sfx');b.setAttribute('aria-pressed',AU.sfx);b.textContent=AU.sfx?'音效 開':'音效 關'}
+$('#sfx').addEventListener('click',e=>{e.stopPropagation();AU.sfx=!AU.sfx;try{localStorage.setItem('hr-sfx',AU.sfx?'1':'0')}catch(e){}sfxBtn();if(AU.sfx){actx();play('pick')}});
+sfxBtn();
+/* 背景音樂：原創懸疑氛圍，Am–F–Dm–E 慢速循環 */
+const BG={on:false,t:null,next:0,bar:0,m:null,in:null};
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const PROG=[[45,[57,60,64]],[41,[57,60,65]],[38,[57,62,65]],[40,[56,59,64]]];
+const MEL=[[76,2],[74,1],[72,1]],MEL2=[[72,2],[71,1],[69,1]];
+function bgBar(t){const beat=60/72,[root,ch]=PROG[BG.bar%4],o=BG.in,bar=BG.bar++;
+ tone(hz(root-12),t,beat*3.8,.16,'sine',null,o);tone(hz(root),t,beat*3.8,.05,'triangle',null,o);
+ ch.forEach(m=>tone(hz(m),t,beat*3.9,.035,'sine',null,o));
+ for(let k=0;k<4;k++){tone(60,t+k*beat,.16,.22,'sine',40,o);if(k%2)hiss(t+k*beat+beat/2,.05,.05,6000,1,o)}
+ [0,7,12,7].forEach((iv,k)=>tone(hz(ch[0]+iv),t+k*beat,beat*.8,.03,'triangle',null,o));
+ if(bar%8===3||bar%8===7){let x=0;for(const[m,d]of(bar%8===3?MEL:MEL2)){tone(hz(m),t+x*beat,d*beat*.95,.05,'sine',null,o);x+=d}}
+ return beat*4}
+function bgLoop(){if(!BG.on)return;while(BG.next<AU.ctx.currentTime+1.5)BG.next+=bgBar(BG.next);BG.t=setTimeout(bgLoop,400)}
+function bgmSet(on){BG.on=on;try{localStorage.setItem('hr-bgm',on?'1':'0')}catch(e){}
+ const b=$('#bgm');b.setAttribute('aria-pressed',on);b.textContent=on?'♪ 音樂 開':'♪ 音樂 關';
+ if(on){const c=actx();if(!c)return toast('這個瀏覽器不能播放音樂');
+  if(!BG.m){BG.m=c.createGain();BG.m.gain.value=0;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;const dl=c.createDelay();dl.delayTime.value=.32;const fb=c.createGain();fb.gain.value=.25;
+   BG.in=lp;lp.connect(BG.m);lp.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(BG.m);BG.m.connect(c.destination)}
+  BG.m.gain.cancelScheduledValues(c.currentTime);BG.m.gain.setTargetAtTime(.7,c.currentTime,.4);BG.next=Math.max(BG.next,c.currentTime+.1);clearTimeout(BG.t);bgLoop()}
+ else if(BG.m){clearTimeout(BG.t);BG.m.gain.setTargetAtTime(0,AU.ctx.currentTime,.3)}}
+$('#bgm').addEventListener('click',e=>{e.stopPropagation();bgmSet(!BG.on)});
+let bgWant=false;try{bgWant=localStorage.getItem('hr-bgm')==='1'}catch(e){}
+if(bgWant){$('#bgm').textContent='♪ 點任一處開音樂';document.addEventListener('pointerdown',function f(e){document.removeEventListener('pointerdown',f,true);if(e.target.closest('#bgm'))return;if(!BG.on)bgmSet(true)},true)}
+
+/* ---- 連線：在 Claude 裡用內建資料庫；放在一般網站（GitHub Pages）時用公開的 MQTT 伺服器，不用登入 ---- */
+lobby();
+const MQ={urls:['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],base:'hrbr2026z4'};
+function mqttDB(){return new Promise((res,rej)=>{
+ const go=()=>{let i=0;const tryUrl=()=>{if(i>=MQ.urls.length)return rej(new Error('no broker'));const url=MQ.urls[i++];
+  const cli=mqtt.connect(url,{clientId:'h'+Math.random().toString(36).slice(2,10),reconnectPeriod:2000,connectTimeout:8000,keepalive:30});let ok=false;
+  const to=setTimeout(()=>{if(!ok){cli.end(true);tryUrl()}},12000);
+  cli.on('connect',()=>{if(ok)return;ok=true;clearTimeout(to);res(make(cli))})};tryUrl()};
+ if(window.mqtt)return go();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';sc.onload=go;sc.onerror=rej;document.head.append(sc)});
+ function make(cli){const cache={},L=new Set(),subs={};
+  const fire=p=>L.forEach(l=>{if(l.m(p)){clearTimeout(l.t);l.t=setTimeout(l.f,50)}});
+  cli.on('message',(t,m)=>{const p=t.slice(MQ.base.length+1);let v=null;try{v=m.length?JSON.parse(m.toString()):null}catch(e){}if(v)cache[p]=v;else delete cache[p];fire(p)});
+  const roomOf=p=>p.split('/').slice(0,2).join('/');
+  const ensure=r=>subs[r]||(subs[r]=new Promise(ok=>cli.subscribe([MQ.base+'/'+r,MQ.base+'/'+r+'/+/+'],{qos:1},()=>setTimeout(ok,1500))));
+  const settle=async p=>{await ensure(roomOf(p));for(let i=0;i<10&&!cache[p];i++)await new Promise(ok=>setTimeout(ok,400))};
+  const dsnap=p=>({exists:!!cache[p],data:()=>cache[p],metadata:{fromCache:false}});
+  const csnap=p=>({docs:Object.keys(cache).filter(k=>k.startsWith(p+'/')&&k.split('/').length===p.split('/').length+1).map(k=>({id:k.split('/').pop(),data:()=>cache[k]}))});
+  const listen=(m,f)=>{const l={m,f};L.add(l);return()=>L.delete(l)};
+  return{
+   doc:p=>({set:d=>new Promise((ok,no)=>{cache[p]=d;fire(p);cli.publish(MQ.base+'/'+p,JSON.stringify(d),{qos:1,retain:true},e=>e?no(e):ok())}),
+    get:async()=>{await settle(p);return dsnap(p)},
+    onSnapshot:(cb)=>{let off=false;settle(p).then(()=>{if(!off)cb(dsnap(p))});const u=listen(k=>k===p,()=>cb(dsnap(p)));return()=>{off=true;u()}}}),
+   collection:p=>({get:async()=>{await ensure(roomOf(p));return csnap(p)},
+    onSnapshot:(cb)=>{let off=false;ensure(roomOf(p)).then(()=>{if(!off)cb(csnap(p))});const u=listen(k=>k.startsWith(p+'/'),()=>cb(csnap(p)));return()=>{off=true;u()}}})}}}
+if(!INCLAUDE){
+ try{me=localStorage.getItem('hr-id')}catch(e){}
+ if(!me){me='u'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('hr-id',me)}catch(e){}}
+ mqttDB().then(d=>{db=d;if(!S)lobby();let room=null;try{room=localStorage.getItem('hr-room')}catch(e){}if(room)connect(room)}).catch(()=>{if(!S)lobby('連不上同步伺服器，請重新整理再試一次')});
+}
+if(INCLAUDE){
+ Promise.all([window.claude.use('db'),window.claude.use('user')]).then(async([d,u])=>{db=d;
+  try{me=u?await u.id():null}catch(e){me=null}
+  if(!S)lobby();
+  let room=null;try{room=localStorage.getItem('hr-room')}catch(e){}
+  if(db&&me&&room)connect(room);
+ }).catch(()=>{});
+}
+}
+</script>
+</body></html>
