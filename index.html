@@ -430,22 +430,33 @@ if(bgWant){$('#bgm').textContent='♪ 點任一處開音樂';document.addEventLi
 lobby();
 const MQ={urls:['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],base:'hrbr2026z4'};
 function mqttDB(){return new Promise((res,rej)=>{
- const go=()=>{let i=0;const tryUrl=()=>{if(i>=MQ.urls.length)return rej(new Error('no broker'));const url=MQ.urls[i++];
-  const cli=mqtt.connect(url,{clientId:'h'+Math.random().toString(36).slice(2,10),reconnectPeriod:2000,connectTimeout:8000,keepalive:30});let ok=false;
-  const to=setTimeout(()=>{if(!ok){cli.end(true);tryUrl()}},12000);
-  cli.on('connect',()=>{if(ok)return;ok=true;clearTimeout(to);res(make(cli))})};tryUrl()};
+ /* 同時連兩台伺服器、每次寫入兩台都送：就算有人只連得上其中一台，大家還是看得到同一份資料 */
+ const go=()=>{const clis=[];let done=false,fails=0;
+  MQ.urls.forEach(url=>{const cli=mqtt.connect(url,{clientId:'h'+Math.random().toString(36).slice(2,10),reconnectPeriod:3000,connectTimeout:10000,keepalive:30});
+   let seen=false;cli.on('connect',()=>{if(!seen){seen=true;clis.push(cli);if(clis.hook)clis.hook(cli,true);if(!done){done=true;setTimeout(()=>res(make(clis)),1200)}}});
+   setTimeout(()=>{if(!seen&&++fails>=MQ.urls.length&&!done)rej(new Error('no broker'))},15000)})};
  if(window.mqtt)return go();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';sc.onload=go;sc.onerror=rej;document.head.append(sc)});
- function make(cli){const cache={},L=new Set(),subs={};
+ function make(clis){const cache={},L=new Set(),subs={},stamp={};
   const fire=p=>L.forEach(l=>{if(l.m(p)){clearTimeout(l.t);l.t=setTimeout(l.f,50)}});
-  cli.on('message',(t,m)=>{const p=t.slice(MQ.base.length+1);let v=null;try{v=m.length?JSON.parse(m.toString()):null}catch(e){}if(v)cache[p]=v;else delete cache[p];fire(p)});
+  const sv=v=>v?(v.sv||0)*1e13+(v.at||0):-1;
+  const tops=r=>[MQ.base+'/'+r,MQ.base+'/'+r+'/+/+',MQ.base+'/'+r+'/req'];
+  const send=(p,d)=>Promise.any(clis.map(c=>new Promise((ok,no)=>c.publish(MQ.base+'/'+p,JSON.stringify(d),{qos:1,retain:true},e=>e?no(e):ok()))));
+  /* 伺服器保存的資料不一定可靠：找不到房間時，即時問房裡的人要一份 */
+  const answer=r=>{if(!cache[r])return;Object.keys(cache).filter(k=>k===r||k.startsWith(r+'/')).forEach(k=>send(k,cache[k]).catch(()=>{}))};
+  const ask=r=>clis.forEach(c=>c.publish(MQ.base+'/'+r+'/req','1',{qos:0}));
+  const onMsg=(t,m)=>{const p=t.slice(MQ.base.length+1);if(p.endsWith('/req')){const r=p.slice(0,-4);clearTimeout(answer[r]);answer[r]=setTimeout(()=>answer(r),100+Math.random()*400);return}let v=null;try{v=m.length?JSON.parse(m.toString()):null}catch(e){}
+   if(v){if(cache[p]&&sv(v)<sv(cache[p]))return;if(cache[p]&&JSON.stringify(cache[p])===JSON.stringify(v))return;cache[p]=v}else{if(!cache[p])return;delete cache[p]}fire(p)};
+  const subAll=c=>Object.keys(subs).forEach(r=>c.subscribe(tops(r),{qos:1}));
+  const hook=(c,now)=>{if(c._hk)return;c._hk=1;c.on('message',onMsg);c.on('connect',()=>subAll(c));if(now)subAll(c)};
+  clis.forEach(c=>hook(c));clis.hook=hook;
   const roomOf=p=>p.split('/').slice(0,2).join('/');
-  const ensure=r=>subs[r]||(subs[r]=new Promise(ok=>cli.subscribe([MQ.base+'/'+r,MQ.base+'/'+r+'/+/+'],{qos:1},()=>setTimeout(ok,1500))));
-  const settle=async p=>{await ensure(roomOf(p));for(let i=0;i<10&&!cache[p];i++)await new Promise(ok=>setTimeout(ok,400))};
+  const ensure=r=>subs[r]||(subs[r]=Promise.all(clis.map(c=>new Promise(ok=>{c.subscribe(tops(r),{qos:1},()=>ok());setTimeout(ok,3000)}))).then(()=>new Promise(ok=>setTimeout(ok,1500))));
+  const settle=async p=>{await ensure(roomOf(p));for(let i=0;i<12&&!cache[p];i++){if(i%4===0)ask(roomOf(p));await new Promise(ok=>setTimeout(ok,400))}};
   const dsnap=p=>({exists:!!cache[p],data:()=>cache[p],metadata:{fromCache:false}});
   const csnap=p=>({docs:Object.keys(cache).filter(k=>k.startsWith(p+'/')&&k.split('/').length===p.split('/').length+1).map(k=>({id:k.split('/').pop(),data:()=>cache[k]}))});
   const listen=(m,f)=>{const l={m,f};L.add(l);return()=>L.delete(l)};
   return{
-   doc:p=>({set:d=>new Promise((ok,no)=>{cache[p]=d;fire(p);cli.publish(MQ.base+'/'+p,JSON.stringify(d),{qos:1,retain:true},e=>e?no(e):ok())}),
+   doc:p=>({set:d=>{cache[p]=d;fire(p);return send(p,d)},
     get:async()=>{await settle(p);return dsnap(p)},
     onSnapshot:(cb)=>{let off=false;settle(p).then(()=>{if(!off)cb(dsnap(p))});const u=listen(k=>k===p,()=>cb(dsnap(p)));return()=>{off=true;u()}}}),
    collection:p=>({get:async()=>{await ensure(roomOf(p));return csnap(p)},
